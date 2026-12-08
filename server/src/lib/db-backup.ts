@@ -155,8 +155,44 @@ function decodeHuggingFacePayload(raw: Buffer): Buffer {
   if (raw.subarray(0, MAGIC.length).equals(MAGIC)) return raw;
   return Buffer.from(raw.toString('utf8'), 'base64');
 }
+ async function readTarget(target: string): Promise<Buffer | null> {
+  const storageKey = process.env.SUPABASE_STORAGE_KEY?.trim();
 
-async function readTarget(target: string): Promise<Buffer | null> {
+  if (target.startsWith('https://jvibpygjhnopgwrzttgv.supabase.co/storage/v1/object/')) {
+    if (!storageKey) {
+      throw new Error('Missing SUPABASE_STORAGE_KEY');
+    }
+
+    const downloadUrl = target.replace(
+      '/storage/v1/object/',
+      '/storage/v1/object/authenticated/'
+    );
+
+    const res = await fetch(downloadUrl, {
+      method: 'GET',
+      headers: {
+        apikey: storageKey,
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+
+      if (
+        error.code === 'NoSuchKey' ||
+        (String(error.statusCode) === '404' &&
+          error.message === 'Object not found')
+      ) {
+        return null;
+      }
+
+      throw new Error(`Supabase restore failed: HTTP ${res.status}`);
+    }
+
+    return Buffer.from(await res.arrayBuffer());
+  }
   if (isHttpTarget(target)) {
     const headers: Record<string, string> = {};
     const token = process.env.FREEAPI_DB_BACKUP_TOKEN?.trim();
@@ -173,6 +209,31 @@ async function readTarget(target: string): Promise<Buffer | null> {
 }
 
 async function writeTarget(target: string, payload: Buffer): Promise<void> {
+  const storageKey = process.env.SUPABASE_STORAGE_KEY?.trim();
+
+  if (target.startsWith('https://jvibpygjhnopgwrzttgv.supabase.co/storage/v1/object/')) {
+    if (!storageKey) {
+      throw new Error('Missing SUPABASE_STORAGE_KEY');
+    }
+
+    const res = await fetch(target, {
+      method: 'POST',
+      headers: {
+        apikey: storageKey,
+        'Content-Type': 'application/octet-stream',
+        'x-upsert': 'true',
+      },
+      body: payload,
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Supabase backup upload failed: HTTP ${res.status}`);
+    }
+
+    return;
+  }
   if (isHttpTarget(target)) {
     const token = process.env.FREEAPI_DB_BACKUP_TOKEN?.trim();
     const huggingFace = parseHuggingFaceTarget(target);
