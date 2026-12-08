@@ -178,7 +178,7 @@ function decodeHuggingFacePayload(raw: Buffer): Buffer {
     });
 
     if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
+   const error = (await res.json().catch(() => ({})) ?? {}) as { code?: string; statusCode?: string | number; message?: string };
 
       if (
         error.code === 'NoSuchKey' ||
