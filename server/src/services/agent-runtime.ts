@@ -314,6 +314,7 @@ export function buildSanitizedAgentEnv(agent: AgentId, paths: AgentPaths): Recor
     env.OPENCODE_CONFIG = paths.configPath;
     env.OPENCODE_DISABLE_AUTOUPDATE = '1';
     env.NODE_OPTIONS = '--max-old-space-size=256';
+  }
   if (agent === 'picoclaw') {
     // PicoClaw prints TZ/ZONEINFO debug lines on stdout when TZ is set.
     delete env.TZ;
