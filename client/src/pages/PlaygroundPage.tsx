@@ -82,6 +82,17 @@ import {
   type FusionPanelEntry,
 } from '@/lib/playground-conversations'
 import { useI18n } from '@/i18n'
+import { AgentModePanel, PlaygroundModeHeader } from '@/components/playground/agent-mode'
+import {
+  PLAYGROUND_AGENT_KEY,
+  PLAYGROUND_MODE_KEY,
+  getAgentStatus,
+  readInitialAgentId,
+  readInitialPlaygroundMode,
+  type AgentId,
+  type AgentRuntimeStatus,
+  type PlaygroundMode,
+} from '@/lib/agent-runtime'
 
 interface FallbackEntry {
   modelDbId: number
@@ -299,6 +310,22 @@ export default function PlaygroundPage() {
   const [selectedModel, setSelectedModel] = useState<string>(
     () => localStorage.getItem('playground.model') ?? 'auto',
   )
+  const [mode, setMode] = useState<PlaygroundMode>(() => readInitialPlaygroundMode())
+  const [selectedAgent, setSelectedAgent] = useState<AgentId>(() => readInitialAgentId())
+  const updateMode = (next: PlaygroundMode) => {
+    setMode(next)
+    try { localStorage.setItem(PLAYGROUND_MODE_KEY, next) } catch { /* ignore */ }
+  }
+  const updateSelectedAgent = (agent: AgentId) => {
+    setSelectedAgent(agent)
+    try { localStorage.setItem(PLAYGROUND_AGENT_KEY, agent) } catch { /* ignore */ }
+  }
+  const { data: agentStatus } = useQuery<AgentRuntimeStatus>({
+    queryKey: ['agent-runtime-status'],
+    queryFn: getAgentStatus,
+    enabled: mode === 'agent',
+    staleTime: 15_000,
+  })
   // Files staged for the NEXT message: images already downscaled to a data URI,
   // text-like files already decoded. Cleared on send. (#325)
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -1097,16 +1124,33 @@ export default function PlaygroundPage() {
     : modelOptions.find(o => o.value === selectedModel)?.label ?? selectedModel
 
   return (
-    // Three columns, edge to edge: conversations, the chat, the settings rail.
-    // The page is a flex child of the shell's full-bleed container, so it is
-    // exactly as tall as what the navbar leaves and nothing here scrolls except
-    // the three panes that mean to. The transcript keeps its OWN scroll
-    // container in the middle column — transcriptRef and the follow-the-stream
-    // behaviour are untouched by the reshuffle.
-    // Every lucide icon in the three panes draws at 1.5 instead of the default
-    // 2: the page is dense with small glyphs and the bold stroke read heavy.
-    <div className="flex min-h-0 flex-1 overflow-hidden [&_svg]:stroke-[1.5]">
-      <ConversationSidebar
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden [&_svg]:stroke-[1.5]">
+      <PlaygroundModeHeader
+        mode={mode}
+        onModeChange={updateMode}
+        selectedAgent={selectedAgent}
+        onSelectAgent={updateSelectedAgent}
+        status={agentStatus}
+      />
+
+      {mode === 'agent' ? (
+        <AgentModePanel
+          selectedAgent={selectedAgent}
+          modelOptions={pickerOptions}
+          selectedModel={selectedModel}
+          onSelectModel={pickModel}
+        />
+      ) : (
+        // Three columns, edge to edge: conversations, the chat, the settings rail.
+        // The page is a flex child of the shell's full-bleed container, so it is
+        // exactly as tall as what the navbar leaves and nothing here scrolls except
+        // the three panes that mean to. The transcript keeps its OWN scroll
+        // container in the middle column — transcriptRef and the follow-the-stream
+        // behaviour are untouched by the reshuffle.
+        // Every lucide icon in the three panes draws at 1.5 instead of the default
+        // 2: the page is dense with small glyphs and the bold stroke read heavy.
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <ConversationSidebar
         conversations={conversations}
         activeId={conversationId}
         open={sidebarOpen}
@@ -1412,6 +1456,8 @@ export default function PlaygroundPage() {
         webSearchUnavailableHint={webSearchUnavailableHint}
         webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
       />
+      )}
+        </div>
       )}
     </div>
   )

@@ -1429,5 +1429,29 @@
     "keyPausedUntil": "Tạm dừng đến {time}",
     "keyPaused": "Tạm dừng do giới hạn miễn phí",
     "groupPaused": "{count} tạm dừng"
+  },
+  "agentMode": {
+    "modeSwitchLabel": "Workspace mode",
+    "chatMode": "Chat Mode",
+    "agentMode": "Agent Mode",
+    "selectAgent": "Select cloud agent",
+    "sessionsTitle": "Agent sessions",
+    "newSession": "New session",
+    "noSessions": "No saved agent sessions yet.",
+    "resetMemory": "Reset memory",
+    "confirmResetMemory": "Click again to confirm reset",
+    "memoryCleared": "Cleared {agent} memory and sessions.",
+    "memoryActive": "Memory persisted",
+    "notInstalled": "Runtime binary missing",
+    "stop": "Stop",
+    "busyBanner": "{agent} is currently running. Only one agent may run at a time.",
+    "emptyTitle": "Start a session with {agent}.",
+    "emptyDescription": "{agent} runs on demand using your FreeLLMAPI gateway and keeps persistent memory across turns.",
+    "running": "Running {agent}…",
+    "inputPlaceholder": "Ask {agent}… (⏎ to send, ⇧⏎ for newline)",
+    "isolationHint": "On-demand sandboxed execution · Single active agent · Unified FreeLLMAPI key",
+    "cloudAgentsTitle": "Cloud Agent Mode",
+    "cloudAgentsDescription": "Run OpenCode, PicoClaw, or Nanobot directly inside the authenticated dashboard with persistent memory and unified FreeLLMAPI routing.",
+    "openAgentMode": "Open Agent Mode"
   }
 }
