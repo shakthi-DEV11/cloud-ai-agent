@@ -29,12 +29,46 @@ COPY . .
 RUN npm run build
 RUN npm prune --omit=dev
 
+FROM golang:1.25-bookworm AS picoclaw-build
+
+RUN git clone --depth 1 https://github.com/sipeed/picoclaw.git /src/picoclaw
+
+WORKDIR /src/picoclaw
+
+RUN make build
+
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV FREELLMAPI_INSTALL_METHOD=docker
+
+# AI AGENT INSTALLATION
+
+# OpenCode
+RUN npm install -g opencode-ai
+
+# Nanobot dependencies
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       python3 python3-venv python3-pip git curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Nanobot
+RUN python3 -m venv /opt/nanobot \
+    && /opt/nanobot/bin/pip install --no-cache-dir nanobot-ai
+
+ENV PATH="/opt/nanobot/bin:${PATH}"
+
+# PicoClaw
+COPY --from=picoclaw-build /src/picoclaw/build/picoclaw /usr/local/bin/picoclaw
+
+# Agent workspace
+RUN mkdir -p /home/node/agent-workspace \
+    && chown -R node:node /home/node/agent-workspace
+
+
 
 COPY --from=build --chown=node:node /app/package.json /app/package-lock.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
