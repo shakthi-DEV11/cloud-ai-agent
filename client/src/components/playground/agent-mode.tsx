@@ -103,7 +103,7 @@ export function PlaygroundModeHeader({
           className="flex flex-wrap items-center gap-1.5"
         >
           {AGENT_IDS.map(id => {
-            const info = status?.agents.find(a => a.id === id)
+            const info = status?.agents?.find(a => a.id === id)
             const isSelected = selectedAgent === id
             const isRunning = status?.activeRun?.agent === id
             return (
@@ -189,7 +189,7 @@ export function AgentModePanel({
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages.length, running])
 
-  const selectedAgentInfo = status?.agents.find(a => a.id === selectedAgent)
+  const selectedAgentInfo = status?.agents?.find(a => a.id === selectedAgent)
   const busyOtherAgent = status?.activeRun && status.activeRun.agent !== selectedAgent
     ? status.activeRun
     : null
