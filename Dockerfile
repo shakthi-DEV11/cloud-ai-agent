@@ -29,12 +29,56 @@ COPY . .
 RUN npm run build
 RUN npm prune --omit=dev
 
+FROM golang:1.25-bookworm AS picoclaw-build
+
+ARG PICOCLAW_VERSION=v0.3.1
+RUN git clone --depth 1 --branch "${PICOCLAW_VERSION}" https://github.com/sipeed/picoclaw.git /src/picoclaw
+
+WORKDIR /src/picoclaw
+
+# Use GOTOOLCHAIN=auto so go.mod's patch toolchain requirement is honored, and
+# dereference the symlink created by `make build` into a standalone binary.
+RUN GOTOOLCHAIN=auto make build \
+    && cp -L /src/picoclaw/build/picoclaw /usr/local/bin/picoclaw
+
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV FREELLMAPI_INSTALL_METHOD=docker
+
+# AI AGENT INSTALLATION (pinned upstream releases; single active agent on demand)
+
+# OpenCode (@opencode/cli from anomalyco/opencode)
+ARG OPENCODE_CLI_VERSION=2.5.1
+RUN npm install -g "@opencode/cli@${OPENCODE_CLI_VERSION}" \
+    && npm cache clean --force
+
+# Nanobot (HKUDS/nanobot from PyPI; Python 3.11+ on Debian Bookworm)
+ARG NANOBOT_VERSION=0.5.0
+ENV TIKTOKEN_CACHE_DIR=/usr/local/share/tiktoken
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       ca-certificates python3 python3-venv python3-pip git \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p "${TIKTOKEN_CACHE_DIR}" \
+    && python3 -m venv /opt/nanobot \
+    && /opt/nanobot/bin/pip install --no-cache-dir "nanobot-ai==${NANOBOT_VERSION}" \
+    && /opt/nanobot/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')" \
+    && chmod -R a+rX /opt/nanobot "${TIKTOKEN_CACHE_DIR}"
+
+ENV PATH="/opt/nanobot/bin:${PATH}"
+
+# PicoClaw (static Go binary from picoclaw-build)
+COPY --from=picoclaw-build --chmod=755 /usr/local/bin/picoclaw /usr/local/bin/picoclaw
+
+# Agent workspace (restricted owner-only permissions)
+RUN mkdir -p /home/node/agent-workspace \
+    && chmod 0700 /home/node/agent-workspace \
+    && chown -R node:node /home/node/agent-workspace
+
+
 
 COPY --from=build --chown=node:node /app/package.json /app/package-lock.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules

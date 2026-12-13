@@ -1,9 +1,11 @@
 import { useRecentAgents } from './useRecentAgents'
 import { DesktopAgentsPage, desktopAgentBridge } from './DesktopAgentsPage'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, ExternalLink, Globe } from 'lucide-react'
+import { Bot, CheckCircle2, ExternalLink, Globe } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
+import { getAgentStatus, type AgentRuntimeStatus } from '@/lib/agent-runtime'
 import { useI18n } from '@/i18n'
 import { PageHeader } from '@/components/page-header'
 import { CopyButton } from '@/components/copy-button'
@@ -48,6 +50,10 @@ function WebAgentsPage() {
     queryKey: ['api-key'],
     queryFn: () => apiFetch('/api/settings/api-key'),
   })
+  const { data: agentRuntimeStatus } = useQuery<AgentRuntimeStatus>({
+    queryKey: ['agent-runtime-status'],
+    queryFn: getAgentStatus,
+  })
   const seen = useRecentAgents()
   const origin = import.meta.env.DEV
     ? `http://${window.location.hostname}:${__SERVER_PORT__}`
@@ -67,6 +73,48 @@ function WebAgentsPage() {
           </Button>
         }
       />
+
+      <section className="mb-6 rounded-3xl border bg-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <Bot className="size-4" />
+              <span>{t('agentMode.cloudAgentsTitle')}</span>
+            </h2>
+            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+              {t('agentMode.cloudAgentsDescription')}
+            </p>
+          </div>
+          <Link to="/playground?mode=agent">
+            <Button size="sm" variant="default">
+              {t('agentMode.openAgentMode')}
+            </Button>
+          </Link>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(agentRuntimeStatus?.agents ?? [
+            { id: 'opencode' as const, name: 'OpenCode', installed: false, version: null, active: false },
+            { id: 'picoclaw' as const, name: 'PicoClaw', installed: false, version: null, active: false },
+            { id: 'nanobot' as const, name: 'Nanobot', installed: false, version: null, active: false },
+          ]).map(agent => (
+            <Link key={agent.id} to={`/playground?mode=agent&agent=${agent.id}`}>
+              <Badge variant="outline" className="gap-1.5 px-2.5 py-1 hover:bg-muted/50">
+                <span
+                  className={`size-1.5 rounded-full ${
+                    agent.active
+                      ? 'animate-pulse bg-sky-500'
+                      : agent.installed
+                        ? 'bg-emerald-500'
+                        : 'bg-amber-500'
+                  }`}
+                />
+                <span>{agent.name}</span>
+                {agent.version && <span className="text-[10px] text-muted-foreground">{agent.version}</span>}
+              </Badge>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className="mb-6 rounded-3xl border bg-card p-5">
         <h2 className="text-sm font-medium">{t('agents.quickstartTitle')}</h2>

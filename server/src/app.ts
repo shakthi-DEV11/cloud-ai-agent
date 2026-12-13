@@ -35,6 +35,7 @@ import { ollamaRouter } from './routes/ollama.js';
 import { urlTokenRouter } from './routes/url-tokens.js';
 import { updateRouter } from './routes/update.js';
 import { moderationRouter } from './routes/moderation.js';
+import { agentsRouter } from './routes/agents.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { createHostGuard } from './middleware/allowed-hosts.js';
 import { createProxyRateLimiter, createAdminRateLimiter } from './middleware/rateLimit.js';
@@ -314,6 +315,10 @@ export function createApp(config?: Config) {
   // Saved Playground transcripts (the chat sidebar). Dashboard-session gated
   // like every other admin route; the unified /v1 key does not open it.
   app.use('/api/conversations', requireAuth, conversationsRouter);
+  // On-demand cloud agent runtime (OpenCode, PicoClaw, Nanobot). Dashboard-
+  // session gated like every other admin route; unified /v1 keys cannot start
+  // or inspect host agent processes.
+  app.use('/api/agents', requireAuth, agentsRouter);
   // Server logs for the dashboard viewer. Dashboard-session gated like the rest
   // of /api — these lines name providers, models and key ids, so the unified
   // /v1 key must not open them.

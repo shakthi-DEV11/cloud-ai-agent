@@ -1,0 +1,55 @@
+name: Agent Integration Validation
+
+on:
+  push:
+    branches:
+      - feature/agent-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate migrations
+        run: npm run test:migrations
+
+      - name: Run tests
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build application
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t cloud-ai-agent:test .
+
+      - name: Verify agent binaries
+        run: |
+          docker run --rm --entrypoint /bin/sh cloud-ai-agent:test -c '
+            command -v opencode &&
+            command -v picoclaw &&
+            command -v nanobot
+          '
